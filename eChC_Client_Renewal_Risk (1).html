@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>eChC Client Renewal Risk</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #ffffff; color: #1a1a1a; padding: 20px; max-width: 900px; margin: 0 auto; }
+  .header { padding: 1rem 0 0.5rem; }
+  .header h2 { font-size: 20px; font-weight: 600; color: #1a1a1a; margin: 0 0 4px; }
+  .header p { font-size: 13px; color: #666666; margin: 0; }
+  .alert-banner { background: #fef9ec; border: 1px solid #f5c842; border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #7a5000; margin: 12px 0; line-height: 1.6; }
+  .alert-banner strong { font-weight: 600; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: #555555; margin: 12px 0; }
+  .legend-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; margin-right: 4px; vertical-align: middle; }
+  .summary-cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin: 12px 0; }
+  .summary-card { background: #f5f5f5; border-radius: 8px; padding: 10px 12px; }
+  .summary-card .num { font-size: 22px; font-weight: 600; }
+  .summary-card .lbl { font-size: 11px; color: #666666; margin-top: 2px; }
+  .section-label { font-size: 11px; font-weight: 600; color: #666666; text-transform: uppercase; letter-spacing: 0.05em; margin: 16px 0 8px; }
+  .filter-row { display: flex; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+  .filter-btn { font-size: 12px; padding: 4px 10px; border-radius: 12px; border: 1px solid #cccccc; background: #ffffff; color: #555555; cursor: pointer; transition: all 0.15s; }
+  .filter-btn:hover { border-color: #999999; }
+  .filter-btn.active { background: #e8f0fb; color: #1a56a0; border-color: #1a56a0; }
+  .client-grid { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 16px; }
+  .client-row { background: #ffffff; border: 1px solid #e0e0e0; border-radius: 8px; padding: 10px 14px; display: grid; grid-template-columns: 140px 1fr auto; align-items: center; gap: 12px; cursor: pointer; transition: border-color 0.15s; }
+  .client-row:hover { border-color: #aaaaaa; }
+  .client-row.expanded { border-color: #333333; }
+  .client-row.risk-critical { border-left: 3px solid #A32D2D; }
+  .client-row.risk-high { border-left: 3px solid #854F0B; }
+  .client-row.risk-medium { border-left: 3px solid #185FA5; }
+  .client-row.risk-resolved { border-left: 3px solid #3B6D11; }
+  .client-name { font-size: 14px; font-weight: 600; color: #1a1a1a; }
+  .client-meta { font-size: 12px; color: #666666; margin-top: 2px; }
+  .timeline-bar-wrap { position: relative; height: 28px; }
+  .timeline-track { position: absolute; top: 50%; transform: translateY(-50%); left: 0; right: 0; height: 6px; background: #eeeeee; border-radius: 3px; }
+  .timeline-fill { position: absolute; top: 0; height: 6px; border-radius: 3px; }
+  .timeline-marker { position: absolute; top: 50%; transform: translate(-50%, -50%); width: 10px; height: 10px; border-radius: 50%; border: 2px solid #ffffff; }
+  .badge { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px; white-space: nowrap; }
+  .badge-critical { background: #fde8e8; color: #791F1F; }
+  .badge-high { background: #fef0dc; color: #633806; }
+  .badge-medium { background: #deeafb; color: #0C447C; }
+  .badge-resolved { background: #e2f0d4; color: #27500A; }
+  .no-migration-pill { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 10px; background: #fde8f0; color: #72243E; display: inline-block; }
+  .new-platform-pill { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 10px; background: #deeafb; color: #0C447C; display: inline-block; }
+  .detail-panel { display: none; margin-top: 10px; padding-top: 10px; border-top: 1px solid #eeeeee; grid-column: 1 / -1; }
+  .detail-panel.open { display: block; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .detail-item label { font-size: 11px; color: #888888; text-transform: uppercase; letter-spacing: 0.04em; display: block; margin-bottom: 2px; font-weight: 500; }
+  .detail-item span { font-size: 13px; color: #1a1a1a; font-weight: 600; }
+  .detail-item span.no-mig { color: #72243E; }
+  .detail-item span.blocked { color: #854F0B; }
+  .detail-item span.critical { color: #A32D2D; }
+  .notes-box { font-size: 12px; color: #555555; background: #f5f5f5; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; line-height: 1.5; }
+  .comm-section h4 { font-size: 13px; font-weight: 600; color: #1a1a1a; margin: 0 0 8px; }
+  .comm-steps { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  .comm-step { display: flex; gap: 10px; align-items: flex-start; font-size: 12px; color: #444444; line-height: 1.5; }
+  .step-dot { width: 18px; height: 18px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 700; flex-shrink: 0; margin-top: 1px; }
+  .step-dot.now { background: #fde8e8; color: #A32D2D; }
+  .step-dot.soon { background: #fef0dc; color: #854F0B; }
+  .step-dot.later { background: #deeafb; color: #185FA5; }
+  .step-dot.resolved { background: #e2f0d4; color: #27500A; }
+  .step-dot.pending { background: #fde8f0; color: #72243E; }
+  .step-dot.blocked { background: #fef0dc; color: #854F0B; }
+  .chevron { font-size: 10px; color: #aaaaaa; transition: transform 0.2s; display: inline-block; margin-left: 4px; }
+  .expanded .chevron { transform: rotate(180deg); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h2>eChC Client Renewal Risk</h2>
+  <p>EOL date: not yet determined &nbsp;·&nbsp; Preferred notice: 12 months &nbsp;·&nbsp; Legal minimum: 60–180 days by contract</p>
+</div>
+
+<div class="alert-banner">
+  <strong>Blocker:</strong> No EOL date has been set for eChC. Until leadership confirms a date, no formal client notice can be issued. Each renewal that passes without a date decision extends contractual obligations and narrows the notice window. Contracts currently auto-renewing assume continuity of service.
+</div>
+
+<div class="summary-cards" id="summary-cards"></div>
+
+<div class="legend">
+  <span><span class="legend-dot" style="background:#A32D2D"></span>Critical</span>
+  <span><span class="legend-dot" style="background:#854F0B"></span>High</span>
+  <span><span class="legend-dot" style="background:#185FA5"></span>Medium</span>
+  <span><span class="legend-dot" style="background:#3B6D11"></span>In process</span>
+  <span><span class="legend-dot" style="background:#72243E"></span>No migration path</span>
+  <span><span class="legend-dot" style="background:#0C447C"></span>Told new platform coming</span>
+</div>
+
+<div class="section-label">Clients — click to expand</div>
+<div class="filter-row" id="filter-row"></div>
+<div class="client-grid" id="client-grid"></div>
+
+<script>
+const TODAY = new Date('2026-06-12');
+
+function parseDate(s) { if (!s) return null; const d = new Date(s); return isNaN(d) ? null : d; }
+function daysBetween(a, b) { return Math.round((b - a) / (1000 * 60 * 60 * 24)); }
+function formatDate(d) { if (!d) return 'Unknown'; return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); }
+
+const clients = [
+  {
+    name: 'Avera', renewal: parseDate('2026-08-01'), autoRenew: true, noticeDays: 90,
+    notes: 'Renewal is imminent. Without an EOL date, notice cannot be issued. If EOL falls before this renewal, the legal notice window has already passed.',
+    noMigration: false, toldNewPlatform: false
+  },
+  {
+    name: 'Blue KC', renewal: parseDate('2027-05-13'), autoRenew: true, noticeDays: 180,
+    notes: 'Currently in auto-renewal. Next renewal May 13, 2027. 180-day notice requirement means notice to prevent renewal must be issued by Nov 13, 2026 — before EOL date has even been confirmed. Preferred 12-month notice window (May 13, 2026) has already passed.',
+    noMigration: false, toldNewPlatform: true, specialDeadline: parseDate('2026-11-13')
+  },
+  {
+    name: 'BSWHP', renewal: parseDate('2026-06-30'), autoRenew: true, noticeDays: 60,
+    notes: 'Renewal is this month. Legal notice window has closed. Client has been told a new coding platform is in development and is anticipating a transition.',
+    noMigration: false, toldNewPlatform: true, legalWindowClosed: true, legalWindowClosedDate: 'May 1, 2026'
+  },
+  {
+    name: 'Christus Health', renewal: parseDate('2028-06-21'), autoRenew: true, noticeDays: 120,
+    notes: 'Client has notified intent to term. Effective date TBD — pending internal alignment.',
+    christus: true, noMigration: false, toldNewPlatform: false
+  },
+  {
+    name: 'Health First', renewal: parseDate('2026-10-13'), autoRenew: true, noticeDays: 120,
+    notes: 'EOL date needed to determine whether 12-month preferred notice window is still achievable.',
+    noMigration: false, toldNewPlatform: false
+  },
+  {
+    name: 'Moda', renewal: parseDate('2026-10-26'), autoRenew: true, noticeDays: 90,
+    notes: 'EOL date needed to assess notice window.',
+    noMigration: false, toldNewPlatform: false
+  },
+  {
+    name: 'Oscar Health', renewal: parseDate('2026-12-09'), autoRenew: true, noticeDays: 180,
+    notes: 'Currently in auto-renewal. Next renewal Dec 9, 2026. 180-day notice requirement means notice to prevent this renewal should have been issued by June 9, 2026 — that deadline has passed. No migration path planned. Requires immediate escalation to legal.',
+    noMigration: true, toldNewPlatform: false, legalWindowClosed: true, legalWindowClosedDate: 'Jun 9, 2026'
+  },
+  {
+    name: 'PacificSource', renewal: parseDate('2027-09-01'), autoRenew: false, noticeDays: null,
+    notes: 'No auto-renew clause — contract expires at renewal date. No migration path planned. Client currently unaware of eChC wind-down.',
+    noMigration: true, toldNewPlatform: false
+  },
+  {
+    name: 'Quartz', renewal: parseDate('2027-02-04'), autoRenew: true, noticeDays: 90,
+    notes: 'More runway than near-term renewals, but EOL date still needed to plan outreach. Client has been told a new coding platform is in development.',
+    noMigration: false, toldNewPlatform: true
+  }
+];
+
+function getRisk(c) {
+  if (c.christus) return { level: 'resolved', label: 'Term in process', score: 0 };
+  if (c.legalWindowClosed) return { level: 'critical', label: 'Notice window closed', score: 1, legalWindowClosed: true, legalWindowClosedDate: c.legalWindowClosedDate };
+  if (!c.renewal) return { level: 'unknown', label: 'Data needed', score: 5 };
+  if (c.specialDeadline) {
+    const daysToSpecial = daysBetween(TODAY, c.specialDeadline);
+    return { level: 'high', label: 'Notice due Nov 13', score: 2, daysToSpecial, legalDeadline: c.specialDeadline };
+  }
+  const daysToRenewal = daysBetween(TODAY, c.renewal);
+  const legalDeadline = c.noticeDays ? new Date(c.renewal.getTime() - c.noticeDays * 24 * 60 * 60 * 1000) : null;
+  const daysToLegal = legalDeadline ? daysBetween(TODAY, legalDeadline) : null;
+  if (daysToRenewal <= 60) return { level: 'critical', label: 'Renews in ' + daysToRenewal + 'd', score: 1, daysToRenewal, legalDeadline, daysToLegal };
+  if (daysToRenewal <= 180) return { level: 'high', label: 'Renews in ' + Math.round(daysToRenewal/30) + 'mo', score: 2, daysToRenewal, legalDeadline, daysToLegal };
+  return { level: 'medium', label: 'Monitor', score: 3, daysToRenewal, legalDeadline, daysToLegal };
+}
+
+function getCommPlan(c, risk) {
+  if (c.christus) return [
+    { cls: 'resolved', num: '✓', text: 'Client has initiated term. No renewal outreach needed.' },
+    { cls: 'now', num: '1', text: 'Confirm effective termination date with client and legal. Document in CRM.' },
+    { cls: 'soon', num: '2', text: 'Execute wind-down plan: data export, final billing reconciliation, account close-out.' }
+  ];
+  if (c.legalWindowClosed) {
+    const steps = [
+      { cls: 'now', num: '!', text: 'Legal notice window has closed (deadline was ' + c.legalWindowClosedDate + '). Immediate escalation to legal required.' },
+      { cls: 'soon', num: '2', text: 'Legal to advise on contractual options. Document all decisions and communications.' }
+    ];
+    if (c.noMigration) steps.push({ cls: 'pending', num: '3', text: 'No migration path confirmed. EOL-only messaging strategy requires leadership sign-off before any outreach.' });
+    if (c.toldNewPlatform) steps.push({ cls: 'soon', num: steps.length + 1 + '', text: 'Client has been told a new platform is coming. Account management needs updated talking points before client follows up.' });
+    return steps;
+  }
+  const steps = [{ cls: 'blocked', num: '!', text: 'All client outreach is blocked pending EOL date confirmation from leadership.' }];
+  if (c.specialDeadline) {
+    steps.push({ cls: 'now', num: '1', text: 'Preferred 12-month notice window (May 13, 2026) has already passed.' });
+    steps.push({ cls: 'soon', num: '2', text: 'Legal notice deadline to prevent next auto-renewal: Nov 13, 2026 — ' + risk.daysToSpecial + ' days from today. This deadline exists regardless of when EOL is set.' });
+    steps.push({ cls: 'later', num: '3', text: 'If EOL is not confirmed before Nov 13, Blue KC will auto-renew into a full additional term.' });
+    if (c.toldNewPlatform) steps.push({ cls: 'soon', num: '4', text: 'Client has been told a new platform is coming. Account management needs updated talking points now.' });
+    return steps;
+  }
+  if (risk.level === 'critical') {
+    steps.push({ cls: 'now', num: '2', text: 'Renewal is in ' + risk.daysToRenewal + ' days. If EOL is confirmed, legal notice window is critically short or closed. Escalate to legal immediately upon date decision.' });
+  } else if (risk.level === 'high') {
+    steps.push({ cls: 'soon', num: '2', text: 'Renewal in approximately ' + Math.round(risk.daysToRenewal/30) + ' months. Once EOL date is set, notice and outreach should begin within days.' });
+    if (c.noticeDays) steps.push({ cls: 'later', num: '3', text: 'Legal notice requirement: ' + c.noticeDays + ' days.' });
+  } else {
+    steps.push({ cls: 'later', num: '2', text: 'Renewal: ' + formatDate(c.renewal) + '. ' + (c.noticeDays ? 'Legal notice requirement: ' + c.noticeDays + ' days.' : 'Confirm notice period with legal.') + ' More runway, but EOL date needed to plan.' });
+  }
+  if (c.toldNewPlatform) steps.push({ cls: 'soon', num: (steps.length + 1) + '', text: 'Client has been told a new platform is coming. Account management needs updated talking points now.' });
+  if (c.noMigration) steps.push({ cls: 'pending', num: '★', text: 'No migration path confirmed. EOL-only messaging requires leadership sign-off before any outreach.' });
+  return steps;
+}
+
+function getBarPercent(c) {
+  if (!c.renewal || c.christus || c.legalWindowClosed) return 0;
+  const start = new Date('2025-06-01');
+  const total = c.renewal - start;
+  const elapsed = TODAY - start;
+  return Math.min(100, Math.max(0, (elapsed / total) * 100));
+}
+
+function getRiskColor(level) {
+  return { critical: '#A32D2D', high: '#854F0B', medium: '#185FA5', unknown: '#5F5E5A', resolved: '#3B6D11' }[level];
+}
+
+function render(filter) {
+  const sorted = [...clients].sort((a, b) => {
+    const ra = getRisk(a), rb = getRisk(b);
+    if (ra.score !== rb.score) return ra.score - rb.score;
+    return (a.renewal || new Date(9999,0)) - (b.renewal || new Date(9999,0));
+  });
+  const filtered = !filter || filter === 'all' ? sorted : sorted.filter(c => {
+    if (filter === 'no-migration') return c.noMigration;
+    if (filter === 'new-platform') return c.toldNewPlatform;
+    return getRisk(c).level === filter;
+  });
+
+  const counts = { critical: 0, high: 0, medium: 0, resolved: 0 };
+  clients.forEach(c => {
+    const l = getRisk(c).level;
+    if (counts[l] !== undefined) counts[l]++;
+  });
+  const noMigCount = clients.filter(c => c.noMigration).length;
+
+  document.getElementById('summary-cards').innerHTML =
+    '<div class="summary-card"><div class="num" style="color:#A32D2D">' + counts.critical + '</div><div class="lbl">Critical</div></div>' +
+    '<div class="summary-card"><div class="num" style="color:#854F0B">' + counts.high + '</div><div class="lbl">High risk</div></div>' +
+    '<div class="summary-card"><div class="num" style="color:#185FA5">' + counts.medium + '</div><div class="lbl">Monitor</div></div>' +
+    '<div class="summary-card"><div class="num" style="color:#3B6D11">' + counts.resolved + '</div><div class="lbl">In process</div></div>' +
+    '<div class="summary-card"><div class="num" style="color:#72243E">' + noMigCount + '</div><div class="lbl">No migration</div></div>';
+
+  const levels = ['all','critical','high','medium','resolved','no-migration','new-platform'];
+  const labels = { all:'All', critical:'Critical', high:'High', medium:'Medium', resolved:'In process', 'no-migration':'No migration', 'new-platform':'Told new platform' };
+  document.getElementById('filter-row').innerHTML = levels.map(l =>
+    '<button class="filter-btn' + ((!filter||filter==='all'?l==='all':l===filter)?' active':'') + '" onclick="rerender(\'' + l + '\')">' + labels[l] + '</button>'
+  ).join('');
+
+  document.getElementById('client-grid').innerHTML = filtered.map(function(c, i) {
+    const risk = getRisk(c);
+    const steps = getCommPlan(c, risk);
+    const pct = getBarPercent(c);
+    const color = getRiskColor(risk.level);
+    const renewalStr = c.renewal ? formatDate(c.renewal) : 'Unknown';
+    const noticeStr = c.noticeDays ? c.noticeDays + ' days' : '—';
+    const autoLabel = c.autoRenew === null ? 'Unknown' : c.autoRenew ? 'Yes' : 'No';
+    const legalDeadlineStr = c.legalWindowClosed ? (c.legalWindowClosedDate + ' — CLOSED') :
+      c.specialDeadline ? 'Nov 13, 2026' :
+      (risk.legalDeadline ? formatDate(risk.legalDeadline) : '—');
+    const legalSpanClass = c.legalWindowClosed ? 'critical' : 'blocked';
+    const migrationStr = c.noMigration ? 'None — EOL notice only' : c.christus ? 'N/A' : 'Pending decision';
+    const migrationClass = c.noMigration ? 'no-mig' : '';
+    const eolStr = c.christus ? 'N/A' : 'Not confirmed';
+
+    const pills = (c.noMigration ? '<span class="no-migration-pill">no migration</span> ' : '') +
+      (c.toldNewPlatform ? '<span class="new-platform-pill">told new platform</span>' : '') +
+      (!c.noMigration && !c.toldNewPlatform && c.autoRenew === true && !c.christus ? '<span style="font-size:11px;color:#888888;">auto-renew</span>' : '');
+
+    const stepsHtml = steps.map(s =>
+      '<li class="comm-step"><span class="step-dot ' + s.cls + '">' + s.num + '</span><span>' + s.text + '</span></li>'
+    ).join('');
+
+    const barHtml = (!c.christus && !c.legalWindowClosed)
+      ? '<div class="timeline-fill" style="width:' + pct + '%;background:' + color + ';opacity:0.35"></div><div class="timeline-marker" style="left:' + pct + '%;background:' + color + '"></div>'
+      : '';
+
+    return '<div class="client-row risk-' + risk.level + '" id="row-' + i + '" onclick="toggle(' + i + ')">' +
+      '<div><div class="client-name">' + c.name + ' <span class="chevron">▼</span></div><div class="client-meta">' + renewalStr + ' · ' + noticeStr + ' notice</div></div>' +
+      '<div class="timeline-bar-wrap"><div class="timeline-track"></div>' + barHtml + '</div>' +
+      '<div style="text-align:right"><span class="badge badge-' + risk.level + '">' + risk.label + '</span><div style="display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-top:3px;">' + pills + '</div></div>' +
+      '<div class="detail-panel" id="detail-' + i + '">' +
+        '<div class="detail-grid">' +
+          '<div class="detail-item"><label>Renewal Date</label><span>' + renewalStr + '</span></div>' +
+          '<div class="detail-item"><label>Auto-Renew</label><span>' + autoLabel + '</span></div>' +
+          '<div class="detail-item"><label>Legal Notice Required</label><span>' + noticeStr + '</span></div>' +
+          '<div class="detail-item"><label>Legal Notice Deadline</label><span class="' + legalSpanClass + '">' + legalDeadlineStr + '</span></div>' +
+          '<div class="detail-item"><label>EOL Date</label><span class="blocked">' + eolStr + '</span></div>' +
+          '<div class="detail-item"><label>Migration Path</label><span class="' + migrationClass + '">' + migrationStr + '</span></div>' +
+        '</div>' +
+        (c.notes ? '<div class="notes-box">' + c.notes + '</div>' : '') +
+        '<div class="comm-section"><h4>Next Steps</h4><ul class="comm-steps">' + stepsHtml + '</ul></div>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function toggle(i) {
+  const panel = document.getElementById('detail-' + i);
+  const row = document.getElementById('row-' + i);
+  const isOpen = panel.classList.contains('open');
+  document.querySelectorAll('.detail-panel').forEach(function(p) { p.classList.remove('open'); });
+  document.querySelectorAll('.client-row').forEach(function(r) { r.classList.remove('expanded'); });
+  if (!isOpen) { panel.classList.add('open'); row.classList.add('expanded'); }
+}
+
+function rerender(f) { render(f); }
+render('all');
+</script>
+</body>
+</html>
